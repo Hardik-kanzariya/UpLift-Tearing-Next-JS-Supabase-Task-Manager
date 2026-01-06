@@ -1,0 +1,136 @@
+npm install @supabase/supabase-js @supabase/ssr
+
+
+
+drop table if exists public.tasks cascade;
+
+create table public.tasks (
+  id uuid not null default gen_random_uuid(),
+  user_id uuid null references auth.users(id) on delete cascade,
+  title text not null,
+  is_completed boolean null default false,
+  created_at timestamp with time zone null default now(),
+  primary key (id)
+);
+
+alter table public.tasks enable row level security;
+
+create policy "User can manage own tasks"
+on public.tasks
+for all
+using (auth.uid() = user_id);
+
+--Image UrlAdd
+alter table public.tasks
+add column image_url text;
+
+-- Allow users to read their own tasks
+create policy "Users can read own tasks"
+on public.tasks
+for select
+using (auth.uid() = user_id);
+
+
+
+--1. INSERT policy (image upload)
+create policy "User can upload task images"
+on storage.objects
+for insert
+to authenticated
+with check (bucket_id = 'task-images');
+
+--2. SELECT policy (image read) 
+create policy "User can read task images"
+on storage.objects
+for select
+to authenticated
+using (bucket_id = 'task-images');
+
+--3. DELETE policy (image delete)
+create policy "User can delete task images"
+on storage.objects
+for delete
+to authenticated
+using (bucket_id = 'task-images');
+
+
+
+update storage.buckets
+set public = true
+where id = 'task-images';
+
+alter table storage.objects disable row level security;
+
+create policy "Public read task images"
+on storage.objects
+for select
+using (bucket_id = 'task-images');
+
+// 'use client'
+
+// import { supabase } from '@/lib/supabase/client'
+// import { useRouter } from 'next/navigation'
+// import { useState } from 'react'
+
+// export default function ResetPassword() {
+//   const router = useRouter()
+//   const [password, setPassword] = useState('')
+//   const [loading, setLoading] = useState(false)
+//   const [error, setError] = useState('')
+
+//   const updatePassword = async () => {
+//     if (password.length < 6) {
+//       setError('Password must be at least 6 characters')
+//       return
+//     }
+
+//     setLoading(true)
+//     setError('')
+
+//     const { error } = await supabase.auth.updateUser({
+//       password,
+//     })
+
+//     setLoading(false)
+
+//     if (error) {
+//       setError(error.message)
+//       return
+//     }
+
+//     alert('Password updated successfully ✅')
+//     router.push('/login')
+//   }
+
+//   return (
+//     <div className="min-h-screen flex items-center justify-center bg-gray-50">
+//       <div className="w-full max-w-sm bg-white p-6 rounded-xl shadow">
+//         <h1 className="text-xl font-semibold mb-4 text-center">
+//           Set New Password
+//         </h1>
+
+//         <input
+//           type="password"
+//           placeholder="New password"
+//           className="w-full p-3 border rounded-lg mb-4"
+//           onChange={(e) => setPassword(e.target.value)}
+//         />
+
+//         <button
+//           onClick={updatePassword}
+//           disabled={loading}
+//           className="w-full bg-indigo-600 text-white p-3 rounded-lg disabled:opacity-60"
+//         >
+//           {loading ? 'Updating...' : 'Update password'}
+//         </button>
+
+//         {error && (
+//           <p className="text-sm text-red-500 mt-3 text-center">
+//             {error}
+//           </p>
+//         )}
+//       </div>
+//     </div>
+//   )
+// }
+
